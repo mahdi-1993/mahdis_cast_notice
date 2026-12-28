@@ -611,9 +611,8 @@ function lessonNeighbors(id) {
     next: i >= 0 && i < list.length - 1 ? list[i + 1] : null
   };
 }
-/* The lesson path remembers which parts the learner has actually opened:
-   ✓ on the tabs they have left behind, a highlighted number on the one they
-   are in. Stored per lesson so it survives a reload and a lesson switch. */
+/* Per-lesson opened-section record kept for data compatibility; section tabs
+   are lateral controls now and no longer render visit-based check marks. */
 function markSectionSeen(id) {
   if (DESK_IDS.indexOf(id) === -1) return;
   if (typeof D === 'undefined' || !D) return;
@@ -630,46 +629,105 @@ function levelSwitchLesson(lv) {
   if (last && lv.episodes.indexOf(last) !== -1 && canOpen(last)) return last;
   return levelEntryLesson(lv);
 }
+/* Home-only preview lesson: choosing a level or a number tile on Home changes
+   the preview card without loading audio or touching S.active / EPID. */
+let homePreviewId = null;
+
+function setLevelState(id) {
+  if (!validLevel(id)) return false;
+  S.level = id;
+  save();
+  return true;
+}
+function resetLibraryFilter() {
+  epQuery = ''; epMode = 'all'; epAnchor = false;
+  const srch = $('#epSearch');
+  if (srch) srch.value = '';
+}
+/* Library level switch filters ONLY the course list: the open lesson (EPID),
+   its audio and any in-progress practice/vocab session stay untouched. */
+function filterLibraryLevel(id) {
+  if (!validLevel(id)) return;
+  const changed = S.level !== id;
+  setLevelState(id);
+  if (changed) resetLibraryFilter();
+  renderLevelSwitch();
+  if (view === 'episodes') renderEpisodes();
+  paintNav(view);
+  if (changed) window.scrollTo({ top: 0, behavior: 'instant' });
+  tapHaptic(8);
+}
+/* Home level tabs update the preview card and the number rail in place. */
+function previewHomeLevel(id) {
+  if (!validLevel(id)) return;
+  setLevelState(id);
+  const lv = levelById(id);
+  if (!homePreviewId || !lv || lv.episodes.indexOf(homePreviewId) === -1) {
+    homePreviewId = (EPID && lv && lv.episodes.indexOf(EPID) !== -1) ? EPID : levelSwitchLesson(lv);
+  }
+  renderHome();
+  paintNav(view);
+  tapHaptic(8);
+}
 function pickLevel(id, opts) {
   if (!validLevel(id)) return;
   const o = opts || {};
-  S.level = id; save();
-  renderLevelSwitch();
-  /* the level is the course, so switching means the lesson that is "current"
-     belongs to it — restored to where this learner left that course last. */
+  const hadLevel = !!S.level;
+  setLevelState(id);
   const lv = levelById(id);
-  const keepCurrent = !!(lv && lv.episodes && lv.episodes.indexOf(S.active) !== -1 && canOpen(S.active));
-  if (keepCurrent) applyLevelSettings();          // same open lesson, new course defaults
-  else {
-    const target = levelSwitchLesson(lv);
-    if (target && target !== EPID) loadEpisode(target, true);
+
+  /* First-launch chooser (#v-levels before any level exists): commits an entry
+     lesson and opens Home without leaving a phantom Back step behind it. */
+  if (!o.fromSheet && view === 'levels') {
+    const keepCurrent = !!(lv && lv.episodes && lv.episodes.indexOf(S.active) !== -1 && canOpen(S.active));
+    const target = keepCurrent ? S.active : levelSwitchLesson(lv);
+    if (target) loadEpisode(target, true);
     else applyLevelSettings();
-  }
-
-  noteLevelReady();
-
-  if (o.fromSheet) {
-    closeLevelSheet();
-  } else if (view === 'levels' && !o.stay) {
-    /* Only the first-launch chooser (#v-levels before any level exists) is a
-       question that leaves no step behind it once answered. Replace the
-       browser history entry too so hardware/browser Back never returns to a
-       level-less home or loops through the chooser. */
+    homePreviewId = EPID;
+    noteLevelReady();
+    renderLevelSwitch();
     VIEW_STACK.length = 0;
+    lessonOrigin = null;
     go('home', { noStackPush: true, replace: true });
     tapHaptic(8);
     scheduleWelcomePaywall(12000);
     return;
   }
 
-  /* Level sheet and inline switchers keep the learner on the screen they are
-     already on and never clear VIEW_STACK, so hardware «بازگشت» still walks
-     back to wherever they came from. */
-  if (view === 'home') renderHome();
-  else if (view === 'episodes') renderEpisodes();
-  else if (view === 'levels') renderLevels();
-  paintNav(view);
-  tapHaptic(8);
+  noteLevelReady();
+  renderLevelSwitch();
+
+  if (o.fromSheet) {
+    /* noHistBack:true + explicit navigation below keeps browser history clean:
+       the modal history entry is replaced rather than popped asynchronously. */
+    closeLevelSheet({ noHistBack: true });
+    resetLibraryFilter();
+    if (view === 'home') {
+      /* Home shows the open lesson, so switching level there opens that
+         level's entry lesson instead of only re-previewing a card. */
+      const target = levelSwitchLesson(lv);
+      if (target && target !== EPID) loadEpisode(target, true);
+      homePreviewId = EPID;
+      renderHome();
+      paintNav(view);
+    } else if (view === 'episodes') {
+      renderEpisodes();
+      paintNav(view);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } else {
+      /* From inside a lesson sub-tab or Progress, never swap EPID silently
+         while leaving the learner on the same sub-tab: open the new level's
+         course library instead. */
+      go('episodes', { tabSwitch: true });
+    }
+    tapHaptic(8);
+    return;
+  }
+
+  /* Inline mounts (Home / Library) never reload the lesson behind the user. */
+  if (view === 'home') previewHomeLevel(id);
+  else if (view === 'episodes') filterLibraryLevel(id);
+  else paintNav(view);
 }
 
 /* Minutes of audio in a level. A card that says "20 lessons" is abstract; the
@@ -756,10 +814,13 @@ function renderLevelSwitch() {
     + '<span class="mark" style="--i:' + idx + '" aria-hidden="true"></span>';
   boxes.forEach(box => {
     box.innerHTML = html;
-    /* the home mount keeps the learner on home; the course list's mount goes
-       to the list, which is the screen that switch belongs to */
-    const stay = box.hasAttribute('data-stay');
-    $$('button', box).forEach(b => { b.onclick = () => pickLevel(b.dataset.lv, { stay: stay }); });
+    const filterOnly = box.hasAttribute('data-filter-only');
+    const previewOnly = box.hasAttribute('data-preview-only');
+    $$('button', box).forEach(b => {
+      b.onclick = () => filterOnly ? filterLibraryLevel(b.dataset.lv)
+        : previewOnly ? previewHomeLevel(b.dataset.lv)
+        : pickLevel(b.dataset.lv, {});
+    });
   });
 }
 
@@ -822,6 +883,7 @@ function loadEpisode(id, first) {
   const ep = EPISODES.find(e => e.id === id) || EPISODES.find(e => e.id === libraryOpenLesson()) || EPISODES[0];
   if (!ep) return;
   EPID = ep.id; EP = ep;
+  homePreviewId = ep.id;
   META = ep.meta; LINES = ep.lines; CHUNKS = ep.chunks; VOCAB = ep.vocab;
   QUIZ = ep.quiz; SCRAMBLE = ep.scramble; NOTES = ep.notes;
   SPEAK_TASKS = ep.speak; DICTATION_MIN = ep.dictMin || 75;
@@ -1631,7 +1693,12 @@ const ICON = {
   practice: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 3a1 1 0 1 1 0 2 1 1 0 0 1 0-2z',
   episodes: 'M12 6.4C10.2 5.1 7.8 4.4 5 4.4a1 1 0 0 0-1 1v12.2a1 1 0 0 0 1 1c2.5 0 4.7.6 6.3 1.8a1 1 0 0 0 1.4 0c1.6-1.2 3.8-1.8 6.3-1.8a1 1 0 0 0 1-1V5.4a1 1 0 0 0-1-1c-2.8 0-5.2.7-7 2z',
   progress: 'M4 13h3.5v7H4zm6.2-5h3.5v12h-3.5zM16.5 4H20v16h-3.5z',
-  notes: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm2 4v1.8h8V7H8zm0 4v1.8h8v-1.8H8zm0 4v1.8h5v-1.8H8z'
+  notes: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm2 4v1.8h8V7H8zm0 4v1.8h8v-1.8H8zm0 4v1.8h5v-1.8H8z',
+  levels: 'M12 3 1.5 8.5 12 14l10.5-5.5L12 3zm0 15.2-9.7-5.2-1.8 1L12 20.5l11.5-6.3-1.8-1L12 18.2z',
+  tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  download: 'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z',
+  lock: 'M17 8h-1V6a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V6zm2 12.5a2 2 0 1 1 0-4 2 2 0 0 1 0 4z',
+  info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z'
 };
 const svgIcon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
 
@@ -1679,11 +1746,11 @@ function navButton(t, opts = {}) {
    tab, so the menu carries only the things no tab owns: the level, the full
    version, the backup, the settings that are not part of a lesson. */
 const MENU_ROWS = [
-  { id: 'level',    icon: 'episodes', label: 'تغییر سطح',              sub: 'A1 تا C1 · پیشرفت هر سطح سرِ جایش می‌ماند' },
-  { id: 'settings', icon: 'listen',   label: 'تنظیمات صدا و متن',      sub: 'هم‌زمانی متن با صدا · رنگ هایلایت' },
-  { id: 'paywall',  icon: 'progress', label: 'نسخهٔ کامل',             sub: 'وضعیت خرید و بازیابی این دستگاه' },
-  { id: 'backup',   icon: 'home',     label: 'پشتیبان‌گیری و داده‌ها',  sub: 'خروجی فایل · بازیابی · شروع از صفر' },
-  { id: 'about',    icon: 'notes',    label: 'دربارهٔ اپ',              sub: 'منابع، مجوزها و نسخه' }
+  { id: 'level',    icon: 'levels',   label: 'تغییر سطح',              sub: 'سطح فعلی: A1 · پیشرفت هر سطح حفظ می‌شود' },
+  { id: 'settings', icon: 'tune',     label: 'تنظیمات صدا و متن',      sub: 'هم‌زمانی متن با صدا · رنگ هایلایت' },
+  { id: 'paywall',  icon: 'lock',     label: 'نسخهٔ کامل',             sub: 'وضعیت خرید و بازیابی این دستگاه' },
+  { id: 'backup',   icon: 'download', label: 'پشتیبان‌گیری و داده‌ها',  sub: 'خروجی فایل · بازیابی · شروع از صفر' },
+  { id: 'about',    icon: 'info',     label: 'دربارهٔ اپ',              sub: 'منابع، مجوزها و نسخه' }
 ];
 
 /* Every drawer row is either a modal action or a modal utility sheet over the
@@ -1709,26 +1776,22 @@ function buildNav() {
   const menuRows = MENU_ROWS.filter(row => row.id !== 'paywall' || !hasFullAccess());
   $('#drawerNav').innerHTML = menuRows.map(row =>
     `<button type="button" class="drawer-item" data-menu="${row.id}">${svgIcon(row.icon)}`
-    + `<span class="dtxt">${row.label}<span class="dsub">${row.sub}</span></span></button>`).join('');
+    + `<span class="dtxt">${row.label}<span class="dsub"${row.id === 'level' ? ' id="drawerLevelSub"' : ''}>${row.sub}</span></span></button>`).join('');
 
   $$('#navInner button, #railNav button').forEach(b => b.onclick = () => go(b.dataset.tab, { tabSwitch: true }));
   $$('#drawerNav .drawer-item').forEach(b => b.onclick = () => runMenu(b.dataset.menu));
 }
 
 function renderDeskTabs() {
-  const seen = (D && D.visited) || {};
   $$('[data-desk]').forEach(box => {
     box.setAttribute('role', 'tablist');
     box.setAttribute('aria-label', 'بخش‌های درس فعلی');
-    /* One line per tab, no step numbers: the active pill is where you are and
-       a small ✓ marks the parts already opened. */
+    /* Lateral sections of ONE lesson: the active pill shows where you are, and
+       tabs never pretend a mere visit was learning progress (no ✓ ticks). */
     box.innerHTML = DESK_TABS.map(t => {
       const on = view === t.id;
-      const done = !!seen[t.id] && !on;
-      const state = on ? 'بخش فعلی' : done ? 'دیده‌شده' : 'دیده‌نشده';
-      return `<button type="button" role="tab" data-desk-tab="${t.id}" class="${on ? 'on' : ''}${done ? ' visited' : ''}"`
-        + ` aria-selected="${on}" aria-label="${esc(t.label + ' — ' + state)}" tabindex="${on ? '0' : '-1'}">`
-        + (done ? '<span class="tick" aria-hidden="true">✓</span>' : '')
+      return `<button type="button" role="tab" data-desk-tab="${t.id}" class="${on ? 'on' : ''}"`
+        + ` aria-selected="${on}" aria-controls="v-${t.id}" aria-label="${esc(t.label + (on ? ' — بخش فعلی' : ''))}" tabindex="${on ? '0' : '-1'}">`
         + `<span class="lbl">${t.label}</span></button>`;
     }).join('');
     box.querySelectorAll('button').forEach(b => {
@@ -1775,7 +1838,7 @@ function renderLessonFoot() {
   if (nxt) {
     html = `<button type="button" class="lesson-next-btn" data-next-desk="${nxt.id}">`
       + `<span class="ln-ico" aria-hidden="true">${svgIcon(nxt.icon)}</span>`
-      + `<span class="ln-txt"><span class="ln-kicker">بخش بعدی · ${fa(idx + 2)} از ${fa(DESK_TABS.length)}</span>`
+      + `<span class="ln-txt"><span class="ln-kicker">بخش بعدی این درس</span>`
       + `<b class="ln-title">${esc(nxt.label)}</b><span class="ln-sub">${esc(nxt.sub || '')}</span></span>`
       + chevL + '</button>';
   } else {
@@ -1789,7 +1852,7 @@ function renderLessonFoot() {
       html = `<button type="button" class="lesson-next-btn" data-next-lesson="${esc(nb.next)}">`
         + `<span class="ln-ico" aria-hidden="true">${svgIcon('listen')}</span>`
         + `<span class="ln-txt"><span class="ln-kicker">درس بعدی · درس ${fa(nb.pos + 1)} از ${fa(nb.total)}${locked ? ' · قفل' : ''}</span>`
-        + `<b class="ln-title" dir="ltr" lang="en">${esc(title)}</b><span class="ln-sub">${esc(sub)}</span></span>`
+        + `<b class="ln-title"><bdi dir="ltr" lang="en">${esc(title)}</bdi></b><span class="ln-sub">${esc(sub)}</span></span>`
         + (locked ? lockSvg : chevL) + '</button>';
     } else {
       html = `<button type="button" class="lesson-next-btn" data-next-library>`
@@ -1807,7 +1870,7 @@ function renderLessonFoot() {
     const nl = m.querySelector('[data-next-lesson]');
     if (nl) nl.onclick = () => openEpisode(nl.dataset.nextLesson);
     const lib = m.querySelector('[data-next-library]');
-    if (lib) lib.onclick = () => goBackTo('episodes');
+    if (lib) lib.onclick = () => goBack();
   });
 }
 
@@ -1836,29 +1899,35 @@ function paintNav(id) {
   const lvOfLesson = levelFor(EPID);
   let subText = '';
   if (id === 'home') {
-    subText = 'یادگیری انگلیسی با پادکست';
+    subText = lvCode ? ('سطح ' + lvCode) : '';
   } else if (onLesson) {
     const nb = lessonNeighbors(EPID);
     subText = (lvOfLesson ? lvOfLesson.code + ' · ' : '') + 'درس ' + fa(nb.pos) + ' از ' + fa(nb.total);
   } else {
     subText = lvCode ? ('سطح ' + lvCode) : '';
   }
-  /* Two separate nodes keep the semantics honest without touching the layout:
-     #topSubText is a plain <p> inside .tab-head for non-lesson subtitles (never
-     a disabled button, so screen readers read it as text), while #topSub is a
-     real <button> that exists only for the lesson's round back-to-library
-     control in the bar's third grid column. */
+  /* Lesson bar layout: back button with visible destination label at the RTL
+     start (right edge), lesson Persian title + course position in the centre,
+     menu button at the end (left edge). Outside a lesson #topSub is hidden and
+     #topSubText stays the plain text subtitle. */
   const bar = $('#topBar');
   if (bar && s && s.parentElement !== bar) bar.appendChild(s);
+  const drillOpen = onLesson && id === 'practice' && !!practiceOpen;
   if (s) {
-    s.hidden = !onLesson || !subText;
-    if (onLesson) s.setAttribute('aria-label', 'بازگشت به کتابخانه — ' + subText);
-    else s.removeAttribute('aria-label');
+    s.hidden = !onLesson;
+    if (onLesson) {
+      const lblEl = $('#topSubLabel');
+      const lbl = drillOpen ? 'تمرین‌ها' : ('درس‌های ' + ((lvOfLesson && lvOfLesson.code) || lvCode || ''));
+      if (lblEl) lblEl.textContent = lbl;
+      s.setAttribute('aria-label', drillOpen ? 'بازگشت به تمرین‌ها' : ('بازگشت به ' + lbl));
+    } else s.removeAttribute('aria-label');
   }
   if (subEl) {
-    subEl.hidden = onLesson || !subText;
-    if (!onLesson) subEl.textContent = subText;
+    subEl.hidden = !subText;
+    if (subText) subEl.textContent = subText;
   }
+  const dls = $('#drawerLevelSub');
+  if (dls && lvCode) dls.textContent = 'سطح فعلی: ' + lvCode + ' · پیشرفت هر سطح حفظ می‌شود';
   const xp = $('#pillXp'), st = $('#pillStreak');
   if (xp) xp.textContent = fa(S.xp || 0);
   if (st) st.textContent = fa(S.streak || 0);
@@ -1868,60 +1937,120 @@ function paintNav(id) {
    Tab switches are steps too: course → lesson → back lands on the course. */
 const VIEW_STACK = [];
 let noPush = false;
+/* Where «بازگشت» from the lesson workspace returns: captured once on first
+   entry into any DESK_IDS section from outside the lesson. */
+let lessonOrigin = null;
+let histSeq = 0;
+let backBusy = false, backBusyTimer = 0;
 
-/* Outside the Android shell the back gesture belongs to the browser, and one
-   press used to leave the app entirely. Each view gets a history entry, so the
-   gesture walks the same path the in-app button does. */
+/* Outside the Android shell the back gesture belongs to the browser. Each
+   forward navigation gets a monotonically increasing `hi` index; lateral
+   lesson tab switches and in-app back steps use replace/pop instead of pushing
+   new entries, so Back never loops forward into the lesson just left. */
 const IN_APP = typeof window !== 'undefined' && !!window.AndroidHost;
 let histBusy = false;
 function pushHistory(id, replace) {
   if (IN_APP || noPush || histBusy) return;
   try {
-    const st = { v: id, key: 'view' };
+    const curHi = (history.state && typeof history.state.hi === 'number') ? history.state.hi : histSeq;
+    const hi = replace ? curHi : curHi + 1;
+    histSeq = hi;
+    const st = { v: id, key: 'view', hi: hi };
+    if (DESK_IDS.indexOf(id) !== -1 && lessonOrigin) st.origin = lessonOrigin;
     if (replace) history.replaceState(st, '');
     else history.pushState(st, '');
   } catch (e) { /* file:// in some webviews */ }
 }
 
+function captureLessonOrigin(tabSwitchEntry) {
+  const outsideLesson = view && DESK_IDS.indexOf(view) === -1 && VIEW_TITLE[view] && view !== 'levels';
+  return {
+    view: outsideLesson && (!tabSwitchEntry || view === 'episodes') ? view : 'home',
+    scrollY: Math.round(window.scrollY || 0),
+    level: S.level,
+    epQuery: epQuery,
+    epMode: epMode,
+    focusEpId: EPID || null
+  };
+}
+function cleanLessonStack(keepView) {
+  for (let i = VIEW_STACK.length - 1; i >= 0; i--) {
+    if (DESK_IDS.indexOf(VIEW_STACK[i]) !== -1) VIEW_STACK.splice(i, 1);
+  }
+  while (VIEW_STACK.length && VIEW_STACK[VIEW_STACK.length - 1] === keepView) VIEW_STACK.pop();
+}
+function restoreOriginFilters(origin) {
+  if (!origin) return;
+  if (origin.level && validLevel(origin.level) && S.level !== origin.level) {
+    S.level = origin.level; save();
+  }
+  if (typeof origin.epQuery === 'string') {
+    epQuery = origin.epQuery;
+    const srch = $('#epSearch');
+    if (srch) srch.value = epQuery;
+  }
+  if (origin.epMode) epMode = origin.epMode;
+}
+function afterBackScroll(opts) {
+  const sy = (opts && typeof opts.restoreScroll === 'number') ? Math.max(0, opts.restoreScroll) : 0;
+  const focusId = opts && opts.focusEpId;
+  window.scrollTo({ top: sy, behavior: 'instant' });
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: sy, behavior: 'instant' });
+    if (focusId) {
+      const card = document.querySelector('#epList .ep-card[data-ep="' + focusId + '"]');
+      if (card) { try { card.focus({ preventScroll: true }); } catch (e) {} }
+    }
+  });
+}
+
 function go(id, o) {
-  /* «درباره» و «تغییر سطح» بعد از انتخاب اولیه شیت‌های مودال روی همین صفحه هستند،
-     نه مقصدی بیرون از چهار تب نوار پایین. هر مسیر قدیمی که به این دو go() بزند
-     شیت را باز می‌کند و در همان نما می‌ماند. */
+  o = o || {};
+  /* «درباره» و «تغییر سطح» بعد از انتخاب اولیه شیت‌های مودال روی همین صفحه هستند. */
   if (id === 'about') { openAboutSheet(); return; }
   if (id === 'levels' && S.level && hasLevels()) { openLevelSheet(); return; }
   const closedUtilForNav = closeOpenUtilitySheets({ keepFocus: true, noHistBack: true });
-  /* First-launch level choice is mandatory: before S.level exists every route
-     lands on the chooser, and the chooser never leaves a trail in VIEW_STACK
-     that Back could pop into a level-less home (or into a guard loop). */
+  /* First-launch level choice is mandatory and leaves no Back trail. */
   if (hasLevels() && !S.level) {
     id = 'levels';
     VIEW_STACK.length = 0;
   }
-  /* Primary bottom-bar / rail tabs are lateral peers, not a trail: switching
-     them resets the back stack instead of replaying every tab click. */
-  const isTabSwitch = !!(o && o.tabSwitch);
-  if (isTabSwitch) VIEW_STACK.length = 0;
-  /* Leaving the current tab ends playback — whichever tab it is. A phrase
-     clip started in the Phrases tab (or any audio) must not follow the
-     learner to another tab, and the mini player hides with it. Staying on the
-     same view (e.g. the mini line scrolling back to the player) leaves the
-     audio alone. */
+  const wasLesson = DESK_IDS.indexOf(view) !== -1;
+  const isLesson = DESK_IDS.indexOf(id) !== -1;
+  const isLessonPeer = wasLesson && isLesson;
+  const isTabSwitch = !!o.tabSwitch;
+
+  /* Tapping the already-active bottom/rail tab never wipes Back context; it
+     only scrolls the current screen back to its top. */
+  if (isTabSwitch && id === view) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return;
+  }
+  if (isTabSwitch && !isLessonPeer) VIEW_STACK.length = 0;
+
   if (id !== view && mediaPlaying()) mediaStop();
-  /* Leaving «تمرین» stops live mic capture (recording never follows the learner
-     onto another tab), while the open drill itself stays in place for return. */
+  /* Leaving «تمرین» stops live mic capture. Fully leaving the lesson closes
+     the open drill too, so it cannot swallow a later visit's first Back. */
   if (view === 'practice' && id !== 'practice') {
     if (rec) stopRec();
     restoreTempRate();
     stopShadowAiSync();
   }
-  const fromLesson = DESK_IDS.indexOf(view) !== -1;
-  if (!noPush && !(o && o.noStackPush) && !isTabSwitch && id !== view && VIEW_STACK[VIEW_STACK.length - 1] !== view) {
+
+  if (isLesson && !wasLesson) {
+    lessonOrigin = captureLessonOrigin(isTabSwitch);
+  } else if (!isLesson && wasLesson) {
+    if (practiceOpen) closePractice();
+    if (!o.fromBack && !o.fromHistory) lessonOrigin = null;
+  }
+
+  /* Sibling lesson tabs are lateral: they never push onto VIEW_STACK. */
+  if (!noPush && !o.noStackPush && !isTabSwitch && !isLesson && !wasLesson && id !== view && VIEW_STACK[VIEW_STACK.length - 1] !== view) {
     VIEW_STACK.push(view);
     if (VIEW_STACK.length > 24) VIEW_STACK.shift();
   }
   view = id;
-  /* the library opens on the lesson you just left, not at the top of a long list */
-  if (id === 'episodes' && fromLesson) epAnchor = true;
+  epAnchor = false;
   markSectionSeen(id);
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
   paintNav(id);
@@ -1936,18 +2065,90 @@ function go(id, o) {
   if (id === 'chunks') renderChunks();
   if (id === 'practice') renderPractice();
   if (typeof updateMini === 'function') updateMini();
-  if (!(o && o.fromHistory)) pushHistory(id, !!(o && (o.replace || isTabSwitch)) || closedUtilForNav);
+  if (typeof o.restoreScroll === 'number') afterBackScroll(o);
+  if (!(o && o.fromHistory)) pushHistory(id, !!(o.replace || isTabSwitch || isLessonPeer) || closedUtilForNav);
 }
-/* An in-app «back to library» button is a pop, not a fresh push: it must never
-   push the lesson we are leaving onto VIEW_STACK (otherwise hardware Back
-   immediately reopens that lesson), nor keep stale lesson views above home. */
-function goBackTo(id) {
-  while (VIEW_STACK.length) {
-    const top = VIEW_STACK[VIEW_STACK.length - 1];
-    if (top === id || DESK_IDS.indexOf(top) !== -1) VIEW_STACK.pop();
-    else break;
+
+/* Local (non-browser-history) Back step — used on Android hardware Back and
+   on the web when there is no earlier in-app browser entry to pop. Header
+   «بازگشت» on Android calls goBack() which lands right here too. */
+function performLocalBack(opts) {
+  const o = opts || {};
+  if (view === 'practice' && practiceOpen) { closePractice(); paintNav(view); return; }
+  if (DESK_IDS.indexOf(view) !== -1) {
+    const origin = lessonOrigin || { view: 'home', scrollY: 0, level: S.level, epQuery: epQuery, epMode: epMode, focusEpId: EPID };
+    lessonOrigin = null;
+    let target = origin.view;
+    if (!target || !VIEW_TITLE[target] || target === 'levels' || DESK_IDS.indexOf(target) !== -1) target = 'home';
+    restoreOriginFilters(origin);
+    cleanLessonStack(target);
+    VIEW_STACK.push(target);
+    go(target, {
+      noStackPush: true, fromBack: true, fromHistory: true,
+      restoreScroll: origin.scrollY, focusEpId: origin.focusEpId
+    });
+    if (!IN_APP) {
+      try {
+        const hi = Math.max(0, ((history.state && history.state.hi) || 0) - 1);
+        histSeq = hi;
+        history.replaceState({ v: target, key: 'view', hi: hi }, '');
+      } catch (e) {}
+    }
+    return;
   }
-  go(id, { noStackPush: true });
+  if (hasLevels() && !S.level) {
+    VIEW_STACK.length = 0;
+    openExit();
+    return;
+  }
+  let prev = null;
+  while (VIEW_STACK.length) {
+    const cand = VIEW_STACK.pop();
+    if (!cand || cand === view || DESK_IDS.indexOf(cand) !== -1 || cand === 'levels' || cand === 'about') continue;
+    if (!VIEW_TITLE[cand]) continue;
+    prev = cand;
+    break;
+  }
+  if (!prev && view !== 'home') prev = 'home';
+  if (prev) {
+    go(prev, { noStackPush: true, fromBack: true, replace: !IN_APP });
+  } else {
+    openExit();
+  }
+}
+
+/* One Back contract shared by the header back button and (on Android) the
+   hardware Back gesture: modal → open drill → leave lesson to its origin →
+   previous non-lesson screen / home → exit dialog. */
+function goBack() {
+  if (anyModalOpen()) { closeTopModalOverlay(); return true; }
+  if (view === 'practice' && practiceOpen) {
+    closePractice();
+    paintNav(view);
+    if (!IN_APP) {
+      try { history.replaceState(Object.assign({}, history.state || {}, { v: 'practice', key: 'view' }), ''); } catch (e) {}
+    }
+    return true;
+  }
+  if (!IN_APP) {
+    /* Browser Back owns the history stack; our popstate listener performs the
+       matching lesson-origin restore and never pushes a replacement entry. */
+    if (history.state && typeof history.state.hi === 'number' && history.state.hi > 0) {
+      if (!backBusy) {
+        backBusy = true;
+        clearTimeout(backBusyTimer);
+        backBusyTimer = setTimeout(() => { backBusy = false; }, 800);
+        try { history.back(); return true; } catch (e) { backBusy = false; }
+      } else return true;
+    }
+  }
+  performLocalBack();
+  return true;
+}
+
+function goBackTo(id) {
+  cleanLessonStack(id);
+  go(id, { noStackPush: true, fromBack: true, replace: !IN_APP });
 }
 
 /* ---------- modal navigation drawer ---------- */
@@ -1982,10 +2183,13 @@ function closeDrawer(opts) {
   return true;
 }
 function initNav() {
-  /* the bar's subtitle is the lesson's address and the way back to its place
-     in the course; the pill is the scoreboard and the way to the report */
+  /* the header back button and Android hardware Back share goBack(); on a drill
+     inside Practice it steps back to the practice hub, otherwise to the place
+     the lesson was opened from */
   const sub = $('#topSub'), xp = $('#xpChip');
-  if (sub) sub.onclick = () => { if (DESK_IDS.indexOf(view) !== -1) goBackTo('episodes'); };
+  if (sub) sub.onclick = () => { goBack(); };
+  const hc = $('#heroCta');
+  if (hc) hc.onclick = () => { openLessonAt(homePreviewId || EPID, 'listen'); };
   if (xp) xp.onclick = () => go('progress');
   const b = $('#navMenuBtn'), sc = $('#navScrim');
   if (b) b.onclick = () => ($('#navDrawer').classList.contains('on') ? closeDrawer() : openDrawer());
@@ -2140,7 +2344,8 @@ function closeOtherModals(exceptId) {
 function notifyModalOpened(id) {
   if (IN_APP || histBusy) return;
   try {
-    const st = { v: view, key: 'modal', m: id };
+    const hi = (history.state && typeof history.state.hi === 'number') ? history.state.hi : histSeq;
+    const st = { v: view, key: 'modal', m: id, hi: hi };
     if (history.state && history.state.key === 'modal') history.replaceState(st, '');
     else history.pushState(st, '');
   } catch (e) {}
@@ -2520,39 +2725,22 @@ function leaveApp() {
 
 window.__handleBack = function () {
   const h = window.AndroidHost;
-  try {
-    if (closeTopModalOverlay()) return done();
-    /* a drill is one step deeper than the hub: back lands on the hub */
-    if (view === 'practice' && practiceOpen) { closePractice(); return done(); }
-    /* notes: all three back controls (in-page button, header circle, hardware
-       Back) land on the course library anchored to the current lesson */
-    if (view === 'notes') { goBackTo('episodes'); return done(); }
-    /* Before a level is chosen, Back must not escape the chooser into a
-       level-less home: offer to leave the app instead. */
-    if (hasLevels() && !S.level) {
-      VIEW_STACK.length = 0;
-      openExit();
-      return done();
-    }
-    /* one step back through the real history, skipping duplicates of the view
-       we are already on so Back never looks dead */
-    while (VIEW_STACK.length) {
-      const prev = VIEW_STACK.pop();
-      if (!prev || prev === view) continue;
-      noPush = true;
-      go(prev);
-      noPush = false;
-      return done();
-    }
-    openExit();
-    return done();
-  } catch (e) {
-    /* never answer: the shell's watchdog then closes the app like a normal back */
-    return undefined;
-  }
   function done() {
     if (h && typeof h.onBackHandled === 'function') { try { h.onBackHandled(); } catch (e) {} }
     return true;
+  }
+  try {
+    /* Android hardware Back runs the exact same local steps as the header
+       button (goBack() on Android never touches browser history). */
+    if (anyModalOpen()) { closeTopModalOverlay(); return done(); }
+    if (view === 'practice' && practiceOpen) { closePractice(); paintNav(view); return done(); }
+    performLocalBack();
+    return done();
+  } catch (e) {
+    /* never leave the native 1.5s watchdog unanswered: recover to a safe screen
+       and acknowledge the back press so the Activity is not killed */
+    try { go('home', { noStackPush: true, replace: true }); } catch (e2) {}
+    return done();
   }
 };
 
@@ -2561,32 +2749,51 @@ function initBack() {
      views it also walks VIEW_STACK so the two histories never disagree. */
   if (!IN_APP) window.addEventListener('popstate', (e) => {
     if (histBusy) return;
+    backBusy = false; clearTimeout(backBusyTimer);
     histBusy = true;
     try {
+      const st = e.state || {};
+      if (typeof st.hi === 'number') histSeq = st.hi;
       if (anyModalOpen()) {
         closeTopModalOverlay({ fromHistory: true });
         if (history.state && history.state.key === 'modal') {
           const m = topModalKey();
-          history.replaceState(m ? { v: view, key: 'modal', m } : { v: view, key: 'view' }, '');
+          history.replaceState(m ? { v: view, key: 'modal', m, hi: histSeq } : { v: view, key: 'view', hi: histSeq }, '');
         }
         return;
       }
-      const st = e.state || {};
       if (st.key === 'modal') {
-        history.replaceState({ v: view, key: 'view' }, '');
+        history.replaceState({ v: view, key: 'view', hi: histSeq }, '');
         return;
       }
       let id = st.v || 'home';
       if (!VIEW_TITLE[id] || id === 'about' || (id === 'levels' && S.level && hasLevels())) id = view;
       if (hasLevels() && !S.level) id = 'levels';
+      const fromLesson = DESK_IDS.indexOf(view) !== -1;
+      const toLesson = DESK_IDS.indexOf(id) !== -1;
       if (id === view) {
+        if (fromLesson && st.origin) lessonOrigin = st.origin;
         const at = VIEW_STACK.lastIndexOf(view);
         if (at !== -1) VIEW_STACK.length = at;
         return;
       }
+      cleanLessonStack(id);
       const at = VIEW_STACK.lastIndexOf(id);
-      VIEW_STACK.length = at !== -1 ? at : 0;
-      go(id, { fromHistory: true, noStackPush: true });
+      if (at !== -1) VIEW_STACK.length = at;
+      let restoreOpts = {};
+      if (fromLesson && !toLesson) {
+        const origin = lessonOrigin;
+        lessonOrigin = null;
+        if (origin && origin.view === id) {
+          restoreOriginFilters(origin);
+          restoreOpts = { restoreScroll: origin.scrollY, focusEpId: origin.focusEpId };
+        }
+      } else if (toLesson) {
+        lessonOrigin = st.origin || lessonOrigin || captureLessonOrigin(false);
+      } else {
+        lessonOrigin = null;
+      }
+      go(id, Object.assign({ fromHistory: true, noStackPush: true }, restoreOpts));
     } finally {
       histBusy = false;
     }
@@ -2658,20 +2865,30 @@ function renderEpisodes() {
     ? lv.episodes.map(id => EPISODES.find(e => e.id === id)).filter(Boolean)
     : EPISODES;
   const withStats = pool.map(e => ({ ep: e, s: epStats(e) }));
-  const q = epQuery.trim().toLowerCase();
+  /* match both Persian and Latin digits, and the course position shown on the
+     badge (posInLevel), not only the publisher's episode number */
+  const normDig = (s) => String(s)
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const q = normDig(epQuery.trim().toLowerCase());
   let list = withStats.filter(({ ep, s }) => {
     if (epMode === 'doing' && !s.started) return false;
     if (epMode === 'new' && s.started) return false;
     if (epMode === 'done' && s.pct < 100) return false;
     if (!q) return true;
-    return (ep.meta.title + ' ' + ep.meta.titleFa + ' ' + ep.meta.epLabel + ' ' + ep.meta.episode)
-      .toLowerCase().includes(q);
+    const pos = posInLevel(ep.id);
+    const hay = normDig(ep.meta.title + ' ' + (ep.meta.titleFa || '') + ' '
+      + ep.meta.epLabel + ' ' + ep.meta.episode + ' ' + pos + ' درس ' + pos).toLowerCase();
+    return hay.includes(q);
   });
 
   const started = withStats.filter(x => x.s.started).length;
   const done = withStats.filter(x => x.s.pct >= 100).length;
   const sum = $('#epSummary');
-  if (sum) sum.textContent = `${fa(pool.length)} درس · ${fa(started)} شروع‌شده · ${fa(done)} تمام‌شده`;
+  if (sum) {
+    sum.textContent = (lv ? lv.code + ' · ' : '') + fa(pool.length) + ' درس';
+    sum.title = `${fa(started)} شروع‌شده · ${fa(done)} تمام‌شده`;
+  }
 
   const box = $('#epList');
   if (!withStats.length) {
@@ -2701,36 +2918,38 @@ function renderEpisodes() {
      has no position, and its numbers would not match the cards above it. */
   const withReviews = (epMode === 'all' && !q);
   const cards = [];
+  const chevSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const lockSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
   list.forEach(({ ep, s }, i) => {
     const open = canOpen(ep.id);
-    /* aria-label replaces the inner text for screen readers, so the «قفل» and
-       «رایگان» badges must be part of the label itself. Locked cards open a
-       purchase dialog rather than a dead control, hence aria-haspopup="dialog". */
+    const posNo = posInLevel(ep.id);
+    /* Persian title is primary (top, right-aligned), English title sits flush
+       right beneath it inside <bdi dir="ltr">, and arrow/lock is at the far left.
+       Progress bar renders only once real progress exists, filling from right. */
     const a11yState = (isFreeEp(ep.id) ? ' — رایگان' : '') + (!open ? ' — قفل، برای باز کردن نسخهٔ کامل لازم است' : '');
+    const metaBits = [];
+    if (ep.id === EPID) metaBits.push('<span class="ep-now">درس فعلی</span>');
+    metaBits.push('<span>' + fa(fmtTime(ep.meta.duration)) + '</span>');
+    metaBits.push('<span>' + fa(ep.lines.length) + ' جمله</span>');
+    if (isFreeEp(ep.id)) metaBits.push('<span class="ep-free-tag">رایگان</span>');
+    if (!open) metaBits.push('<span class="ep-lock-tag">قفل</span>');
+    if (s.due && ep.id !== EPID && s.pct < 100) metaBits.push('<span class="ep-due">' + fa(s.due) + ' مرور امروز</span>');
+    if (s.pct >= 100) metaBits.push('<span class="ep-done">تکمیل‌شده</span>');
     cards.push(`
-    <button type="button" class="ep-card ${ep.id === EPID ? 'active' : ''}${open ? '' : ' locked'}" data-ep="${ep.id}" aria-label="درس ${fa(epNoInLevel(ep.id))}، ${esc(ep.meta.titleFa || ep.meta.title)}${a11yState}"${open ? '' : ' aria-haspopup="dialog"'}>
-      <span class="ep-top">
-        <span class="ep-num">${fa(String(epNoInLevel(ep.id)).padStart(2, '0'))}</span>
+    <button type="button" class="ep-card ${ep.id === EPID ? 'active' : ''}${open ? '' : ' locked'}" data-ep="${ep.id}" aria-label="درس ${fa(posNo)}، ${esc(ep.meta.titleFa || ep.meta.title)}${a11yState}"${open ? '' : ' aria-haspopup="dialog"'}>
+      <span class="ep-row">
+        <span class="ep-num" aria-hidden="true">${fa(String(posNo).padStart(2, '0'))}</span>
         <span class="ep-names">
-          <span class="ep-name" dir="ltr" lang="en">${esc(ep.meta.title)}</span>
-          <span class="ep-name-fa">${esc(ep.meta.titleFa || '')}</span>
+          <span class="ep-name-fa">${esc(ep.meta.titleFa || ep.meta.title)}</span>
+          <span class="ep-name"><bdi dir="ltr" lang="en">${esc(ep.meta.title)}</bdi></span>
+          <span class="ep-meta-line">${metaBits.join('<span class="ep-sep" aria-hidden="true">·</span>')}</span>
         </span>
-        <span class="ep-arrow" aria-hidden="true">${open ? '‹'
-          : '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'}</span>
+        <span class="ep-arrow" aria-hidden="true">${open ? chevSvg : lockSvg}</span>
       </span>
-      <span class="ep-facts">
-        ${ep.id === EPID ? '<span class="ep-now">درس فعلی</span>' : ''}
-        <span>${fa(fmtTime(ep.meta.duration))}</span>
-        <span>${fa(ep.lines.length)} جمله · ${fa(ep.vocab.length)} واژه</span>
-        ${isFreeEp(ep.id) ? '<span class="ep-free-tag">رایگان</span>' : ''}
-        ${open ? '' : '<span class="ep-lock-tag">قفل</span>'}
-        ${s.due ? `<span class="ep-due">${fa(s.due)} کارت امروز</span>` : ''}
-        ${s.pct >= 100 ? '<span class="ep-done">تمام شد</span>' : ''}
-      </span>
-      <span class="ep-track">
+      ${s.pct > 0 ? `<span class="ep-track" aria-hidden="true">
         <span class="ep-bar"><i style="width:${s.pct}%"></i></span>
         <span class="ep-pct">${fa(s.pct)}٪</span>
-      </span>
+      </span>` : ''}
     </button>`);
     if (withReviews && i % 5 === 4) cards.push(reviewCardHTML(i));
   });
@@ -2872,12 +3091,14 @@ function closeReview(opts) {
   return true;
 }
 
-function openEpisode(id) {
+function openLessonAt(id, target) {
   if (!canOpen(id)) { openPaywall(); return; }
   if (id !== EPID) loadEpisode(id);
-  go('listen');
+  homePreviewId = EPID;
+  go(target && DESK_IDS.indexOf(target) !== -1 ? target : 'listen');
   noteLessonEngaged();
 }
+function openEpisode(id) { openLessonAt(id, 'listen'); }
 
 /* =========================================================
    PAYWALL
@@ -3179,154 +3400,55 @@ function ring(pct, size = 68) {
   </svg>`;
 }
 function renderHome() {
-  const due = dueCount(), mst = masteredCount(), pct = overallPct();
-  $('#hDue').textContent = fa(due);
-  $('#hMastered').textContent = fa(mst);
-  const learning = VOCAB.filter(v => { const c = D.srs[v.id]; return c && c.reps > 0 && !isMastered(c); }).length;
-  const hl = $('#hLearning');
-  if (hl) hl.textContent = fa(learning);
-  const hr = $('#homeRing');
-  if (hr) {
-    hr.innerHTML = ring(pct, 44);
-    hr.setAttribute('aria-label', fa(pct) + ' درصد پیشرفت این درس');
+  /* Podcast cover Home: the cover always shows the lesson that is actually
+     open (EPID). Choosing a level or a lesson happens in Library. */
+  homePreviewId = EPID;
+  const pEp = EPISODES.find(e => e.id === EPID) || EP || EPISODES[0];
+  if (!pEp) return;
+  const pMeta = pEp.meta || META || {};
+  const pLv = levelFor(pEp.id) || currentLevel();
+  const nb = lessonNeighbors(pEp.id);
+  const pvSt = (S.ep && S.ep[pEp.id]) || (typeof EP_DEFAULTS === 'function' ? EP_DEFAULTS() : null);
+  const touched = lessonTouched(pvSt);
+
+  const lvEl = $('#homeCoverLv');
+  if (lvEl) lvEl.textContent = pLv ? pLv.code : (nb.lv ? nb.lv.code : 'A1');
+
+  const enEl = $('#homeCoverEn');
+  if (enEl) {
+    const enTitle = pMeta.title || '';
+    if (enEl.dataset.val !== enTitle) {
+      enEl.innerHTML = '<span>' + esc(enTitle) + '</span>';
+      enEl.dataset.val = enTitle;
+    }
+    const len = enTitle.length;
+    enEl.style.fontSize = len <= 14 ? '38px' : len <= 28 ? '33px' : len <= 44 ? '28px' : '23px';
   }
-  $('#homeBar').style.width = pct + '%';
-  $('#homeProgressBar').setAttribute('aria-valuenow', pct);
-  $('#homeSub').textContent = pct === 0
-    ? 'قدم اول ساده است؛ درس را گوش بده و با موضوع آشنا شو.'
-    : pct < 40 ? 'شروع خوبی داشته‌ای؛ مرور واژه‌ها و تمرین جمله‌ها را ادامه بده.'
-    : pct < 75 ? 'در مسیر خوبی هستی؛ حالا بیشتر روی گفتن و نوشتن تمرکز کن.'
-    : pct < 100 ? 'به پایان مسیر نزدیک شده‌ای؛ مرور و آزمون را ادامه بده.'
-    : 'این درس را کامل کرده‌ای؛ آمادهٔ کشف یک گفت‌وگوی تازه‌ای.';
 
-  /* the block above the lesson card names what the card is for, so nobody has
-     to infer it from a title in English and a ring at 0٪ */
-  const eyebrow = $('#homeHeroEyebrow');
-  if (eyebrow) eyebrow.textContent = pct === 0 ? 'از اینجا شروع کن' : 'ادامهٔ یادگیری';
+  const titleEl = $('#homeHeading');
+  if (titleEl) titleEl.textContent = pMeta.titleFa || pMeta.title || '';
 
-  /* ---- the chooser -------------------------------------------------------
-     Level tabs and a rail of that level's lessons, painted before anything
-     else on the page. A tap opens the lesson directly: from a cold start to
-     English audio in one move, with no menu and no intermediate list. */
+  const metaEl = $('#homeCoverMeta');
+  if (metaEl) {
+    const sec = Math.round(pMeta.duration || 0);
+    const durText = sec < 60
+      ? fa(Math.max(1, sec)) + ' ثانیه'
+      : (Math.floor(sec / 60) === 0 ? '' : fa(Math.floor(sec / 60)) + ':' + fa(String(sec % 60).padStart(2, '0'))) + ' دقیقه';
+    metaEl.textContent = 'درس ' + fa(nb.pos) + ' از ' + fa(nb.total) + ' · ' + durText;
+  }
+
+  const startLbl = $('#homeStartLbl');
+  if (startLbl) startLbl.textContent = touched ? 'ادامهٔ گوش دادن' : 'شروع گوش دادن';
+
+  const startBtn = $('#homeStartBtn');
+  if (startBtn) {
+    startBtn.onclick = () => {
+      tapHaptic(8);
+      openLessonAt(EPID, 'listen');
+    };
+  }
+
   renderLevelSwitch();
-
-  const lvPick = currentLevel() || levelFor(EPID);
-  const rail = $('#homePick'), pickMeta = $('#homePickMeta');
-  if (rail && lvPick) {
-    const total = lvPick.episodes.length;
-    const startedIn = lvPick.episodes.filter(id => lessonTouched(S.ep[id])).length;
-    const freeId = freeLessonId(lvPick);
-    const freeNo = freeId ? lvPick.episodes.indexOf(freeId) + 1 : 0;
-    rail.innerHTML = lvPick.episodes.map(id => {
-      const ep = EPISODES.find(e => e.id === id);
-      if (!ep) return '';
-      const st = epStats(ep);
-      const locked = !canOpen(id);
-      const cls = ['pick-tile'];
-      if (id === EPID) cls.push('on');
-      if (st.pct >= 100) cls.push('finished');
-      else if (st.started) cls.push('started');
-      if (locked) cls.push('locked');
-      if (id === freeId) cls.push('is-free');
-      const no = epNoInLevel(id);
-      const name = ep.meta.titleFa || ep.meta.title;
-      const baseState = locked ? 'قفل' : st.pct >= 100 ? 'تمام شد' : st.started ? 'در جریان' : 'شروع نشده';
-      const state = !locked && id === freeId ? baseState + '، رایگان' : baseState;
-      const label = 'درس ' + fa(no) + ' — ' + name + ' — ' + state;
-      return `<button class="${cls.join(' ')}" data-pick="${esc(id)}"`
-        + (id === EPID ? ' aria-current="true"' : '')
-        + ` aria-label="${esc(label)}">`
-        + `<span class="pick-no">${fa(String(no).padStart(2, '0'))}</span>`
-        + (locked
-          ? '<svg class="pick-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'
-          : '<span class="pick-dot" aria-hidden="true"></span>')
-        + '</button>';
-    }).join('');
-    $$('#homePick .pick-tile').forEach(b => { b.onclick = () => openEpisode(b.dataset.pick); });
-
-    /* a learner on lesson 23 must not open the app to a rail that starts at
-       lesson 1: centre the current tile without touching the page scroll. If
-       no tile is current (e.g. another level's lesson is loaded), centre the
-       open free lesson so the one unlocked invitation is never offscreen. */
-    const cur = rail.querySelector('.pick-tile.on')
-      || rail.querySelector('.pick-tile.is-free:not(.locked)');
-    if (cur && rail.clientWidth) {
-      const rr = rail.getBoundingClientRect(), cr = cur.getBoundingClientRect();
-      rail.scrollLeft += (cr.left - rr.left) - (rr.width - cr.width) / 2;
-    }
-
-    if (pickMeta) {
-      /* no level chosen yet (a deep link straight to home): say so instead of
-         silently listing the fallback level as if it had been picked */
-      pickMeta.textContent = !S.level
-        ? 'اول یک سطح را از بالا انتخاب کن.'
-        : fa(total) + ' درس · ' + fmtMinutes(levelMinutes(lvPick))
-          + (startedIn ? ' · ' + fa(startedIn) + ' شروع شده' : '')
-          + (!hasFullAccess() && freeNo ? ' · درس رایگان: ' + fa(freeNo) : '');
-    }
-  } else if (pickMeta) {
-    pickMeta.textContent = '';
-  }
-
-  /* the size of the whole library, counted rather than written down: a hard
-     number in the markup goes stale the day a lesson lands */
-  const allLessons = hasLevels()
-    ? LEVELS.reduce((n, lv) => n + lv.episodes.length, 0)
-    : EPISODES.length;
-  const allMinutes = hasLevels()
-    ? LEVELS.reduce((m, lv) => m + levelMinutes(lv), 0)
-    : EPISODES.reduce((m, e) => m + ((e.meta && e.meta.duration) || 0), 0) / 60;
-  const facts = $('#homeFacts');
-  if (facts) {
-    facts.textContent = fa(allLessons) + ' درس در ' + fa(hasLevels() ? LEVELS.length : 1) + ' سطح'
-      + ' · ' + fa(Math.max(1, Math.round(allMinutes / 60))) + ' ساعت صدا';
-  }
-
-  /* The call to action answers "what now" instead of always saying "start":
-     a lesson you are halfway through offers the minute you left at. */
-  const cta = $('#heroCtaText');
-  if (cta) {
-    cta.textContent = pct === 0 ? 'شروع گوش دادن'
-      : 'ادامهٔ درس · ' + fa(pct) + '٪';
-  }
-
-  /* Four parts, each saying what it is FOR — not how many rows it holds. The
-     old copy read «۱۱۷ خط · ۱۲:۰۱», which is an inventory, not an invitation. */
-  const reviewed = VOCAB.filter(v => D.srs[v.id]).length;
-  const dictDone = Object.keys(D.dict || {}).length;
-  const shadowDone = Object.keys(D.shadow || {}).length;
-  const answered = (D.quiz.right || 0) + (D.quiz.wrong || 0);
-  const drills = LINES.length + CHUNKS.length + QUIZ.length + SCRAMBLE.length + SPEAK_TASKS.length;
-  const drillsDone = dictDone + shadowDone + answered;
-
-  const steps = [
-    { icon: 'listen', t: 'گوش دادن و متن هم‌زمان', go: 'listen',
-      s: 'پخش درس و تکرار هر جمله با یک لمس.',
-      done: pct > 0,
-      badge: pct > 0 ? fa(pct) + '٪' : fa(LINES.length) + ' جمله' },
-    { icon: 'vocab', t: 'مرور واژه‌ها', go: 'vocab',
-      s: 'فلش‌کارت‌هایی که در زمان مناسب برمی‌گردند.',
-      done: reviewed >= VOCAB.length && VOCAB.length > 0,
-      badge: reviewed && due ? fa(due) + ' آمادهٔ مرور'
-        : reviewed ? 'مرور شد'
-        : fa(VOCAB.length) + ' واژه' },
-    { icon: 'notes', t: 'نکته‌های گرامری و فرهنگی', go: 'notes',
-      s: 'قاعده‌ای که در همین گفت‌وگو شنیدی، کوتاه و به زبان ساده.',
-      done: false, badge: fa(NOTES.length) + ' نکته' },
-    { icon: 'practice', t: 'تمرین و آزمون', go: 'practice',
-      s: 'سایه‌گویی، دیکته، چهارگزینه‌ای و جمله‌سازی — هر مهارت جدا.',
-      done: drills > 0 && drillsDone >= drills,
-      badge: drillsDone ? fa(Math.round(drillsDone / drills * 100)) + '٪' : fa(drills) + ' تمرین' }
-  ];
-
-  $('#homePlan').innerHTML = steps.map((st, i) => `
-    <button class="plan-item home-step${st.done ? ' done' : ''}" data-go="${st.go}">
-      <span class="home-step-num" aria-hidden="true">${st.done ? '✓' : fa(i + 1)}</span>
-      <span class="ico" aria-hidden="true">${svgIcon(st.icon)}</span>
-      <span class="txt"><b>${esc(st.t)}</b><span>${esc(st.s)}</span></span>
-      ${st.badge ? `<span class="home-step-badge">${esc(st.badge)}</span>` : ''}
-      <span class="go" aria-hidden="true">‹</span>
-    </button>`).join('');
 }
 
 /* Has this lesson been practised at all? Opening a lesson writes an empty
@@ -4179,7 +4301,7 @@ function renderPractice() {
         <span class="ps-sub">${esc(x.s)}</span>
         <span class="ps-meta">${esc(x.m)}</span>
       </span>
-      <span class="station-arrow" aria-hidden="true">‹</span>
+      <span class="station-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </button>`).join('');
   $$('#practicePlan .plan-item').forEach(el => el.onclick = () => openPractice(el.dataset.p));
 }
@@ -4187,6 +4309,7 @@ function openPractice(id) {
   ['dict', 'shadow', 'quiz', 'speak'].forEach(k => $('#p-' + k).classList.toggle('hidden', k !== id));
   $('#practicePlan').closest('.card').classList.add('hidden');
   practiceOpen = id;
+  if (typeof paintNav === 'function') paintNav(view);
   if (id === 'dict') startDict();
   if (id === 'shadow') startShadow();
   if (id === 'quiz') startQuiz();
@@ -4198,6 +4321,7 @@ function closePractice() {
   ['dict', 'shadow', 'quiz', 'speak'].forEach(k => $('#p-' + k).classList.add('hidden'));
   $('#practicePlan').closest('.card').classList.remove('hidden');
   practiceOpen = null;
+  if (typeof paintNav === 'function') paintNav(view);
   hideMicHelp();
   restoreTempRate();
   stopRec();
@@ -5498,7 +5622,7 @@ function renderNotes() {
       <div class="body">${noteHTML(n.body)}</div>
     </div>`).join('');
 }
-function initNotes() { $('#notesExit').onclick = () => goBackTo('episodes'); }
+function initNotes() { $('#notesExit').onclick = () => goBack(); }
 
 /* =========================================================
    KEYBOARD

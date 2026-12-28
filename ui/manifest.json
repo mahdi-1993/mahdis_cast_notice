@@ -1,18 +1,18 @@
 {
-  "version": 1798268885,
+  "version": 1798489854,
   "minAppVersionCode": 70,
   "files": {
     "index.html": {
-      "sha256": "53cf8010b6774e95f0852600a29b49c9f26928554013f4e1c1dae42fb7562bc8",
-      "size": 66832
+      "sha256": "27ffd85542ea9f5f2c73b68d20b64b9f48820c4c8c045823161aa6c9da14484b",
+      "size": 65718
     },
     "style.css": {
-      "sha256": "215d4dc32cd82ff2d9471014a7c32e3b441c6be83c1e485aeb628acdb6a10f73",
-      "size": 153481
+      "sha256": "9fac34f887d29271140f25d50a094f29e23b4b442025028d81c03df8141a689a",
+      "size": 164731
     },
     "app.js": {
-      "sha256": "f5bb4ef61c53f95819b2058113b8edaa5d51976423e865f060544bdb0120a7dc",
-      "size": 262892
+      "sha256": "f1bc5300de447e472f0296979c3dd7d914eaaee6fc4eb2de0da749ff3e2a6a71",
+      "size": 265332
     }
   }
 }

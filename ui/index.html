@@ -38,9 +38,9 @@
           <p class="tab-sub" id="topSubText">درس ۱</p>
         </div>
       </div>
-      <!-- round back-to-library button: visible only inside a lesson, so a
-           non-lesson subtitle is plain text and never a disabled button -->
-      <button class="tab-sub is-link" id="topSub" type="button" aria-label="بازگشت به کتابخانه" hidden><svg class="ts-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <!-- lesson back control: sits at the RTL start (right edge) with a
+           right-pointing chevron and a visible label naming the destination -->
+      <button class="tab-sub is-link" id="topSub" type="button" aria-label="بازگشت به درس‌های سطح" hidden><svg class="ts-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ts-label" id="topSubLabel">بازگشت</span></button>
     </header>
 
     <main class="app" id="main">
@@ -61,108 +61,25 @@
   </section>
 
   <!-- ============ HOME ============ -->
-  <!-- The first screen is the chooser. Before any lesson is recommended and
-       before anything else is read, the learner picks a level and a lesson:
-       both controls sit in one block at the very top, above the fold, with no
-       intermediate screen and no menu in between. Everything below — the
-       selected lesson, what it contains, its report — is a consequence of
-       that choice. -->
+  <!-- Podcast cover home: the open lesson as a calm cover + Persian name +
+       one button straight into listening. Lesson choice lives in Library. -->
   <section class="view on" id="v-home" aria-labelledby="homeHeading">
-
-    <header class="home-pick-head">
-      <p class="eyebrow">مسیر یادگیری تو</p>
-      <h2 class="home-title" id="homeHeading">درس بعدی‌ات را انتخاب کن</h2>
-      <p class="page-lede">سطح و درس را انتخاب کن و شروع کن.</p>
-    </header>
-
-    <div class="home-launchpad">
-      <section class="home-picker" aria-label="انتخاب سطح و درس">
-        <div class="lvl-switch" id="lvlSwitchHome" data-lvl-switch data-stay role="tablist" aria-label="سطح"></div>
-        <div class="pick-rail" id="homePick" role="group" aria-label="درس‌های این سطح"></div>
-        <div class="pick-footer">
-          <p class="pick-meta" id="homePickMeta">—</p>
-          <p class="pick-links">
-            <button class="home-link" data-go="episodes">
-              فهرست درس‌ها با عنوان
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-          </p>
+    <div class="home-cover-body">
+      <div class="hc-poster" aria-hidden="true">
+        <div class="hc-poster-top">
+          <span class="hc-brand">MAHDIS CAST</span>
+          <span class="hc-lv" id="homeCoverLv">A1</span>
         </div>
-      </section>
-
-      <p class="eyebrow home-hero-eyebrow" id="homeHeroEyebrow">درس انتخاب‌شده</p>
-      <article class="home-episode" aria-labelledby="heroTitle">
-        <div class="home-episode-top">
-          <span class="home-label" id="heroKicker">درس ۱</span>
-          <span class="home-top-ring" id="homeRing" role="img" aria-label="پیشرفت این درس"></span>
-          <span class="home-label" id="heroState">آمادهٔ شروع</span>
-        </div>
-
-        <div class="home-episode-content">
-          <div class="home-cover" aria-hidden="true">
-            <svg viewBox="0 0 94 94" focusable="false"><use href="#brandAvatar"/></svg>
-          </div>
-          <div class="home-episode-copy">
-            <p class="home-show" id="heroShow" dir="ltr" lang="en">All Ears English</p>
-            <h3 id="heroTitle" dir="ltr" lang="en">Meet Your English Teachers</h3>
-            <p id="heroSub" class="home-translation">با معلم‌های انگلیسی‌ات آشنا شو</p>
-          </div>
-        </div>
-
-        <div class="home-episode-meta" id="homeEpisodeMeta"></div>
-
-        <button class="btn filled home-start" data-go="listen" id="heroCta">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.65c0-.82.9-1.33 1.6-.9l9.75 6.35c.63.41.63 1.39 0 1.8l-9.75 6.35c-.7.43-1.6-.08-1.6-.9V5.65z" fill="currentColor"/></svg>
-          <span id="heroCtaText">شروع گوش دادن</span>
-        </button>
-        <p class="home-caption">پخش آفلاین · متن و ترجمهٔ هم‌زمان</p>
-      </article>
+        <div class="hc-poster-en" id="homeCoverEn" dir="ltr" lang="en">Welcome!</div>
+        <svg class="hc-wave" viewBox="0 0 196 42" fill="none" preserveAspectRatio="none" aria-hidden="true"><line x1="1.0" y1="18.5" x2="1.0" y2="23.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="6.8" y1="17.0" x2="6.8" y2="25.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="12.6" y1="15.0" x2="12.6" y2="27.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="18.4" y1="17.5" x2="18.4" y2="24.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="24.2" y1="13.0" x2="24.2" y2="29.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="30.0" y1="9.5" x2="30.0" y2="32.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="35.8" y1="5.5" x2="35.8" y2="36.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="41.6" y1="11.0" x2="41.6" y2="31.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="47.4" y1="14.0" x2="47.4" y2="28.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="53.2" y1="16.5" x2="53.2" y2="25.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="59.0" y1="8.0" x2="59.0" y2="34.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="64.8" y1="3.0" x2="64.8" y2="39.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="70.6" y1="1.0" x2="70.6" y2="41.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="76.4" y1="9.0" x2="76.4" y2="33.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="82.2" y1="15.0" x2="82.2" y2="27.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="88.0" y1="12.0" x2="88.0" y2="30.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="93.8" y1="7.0" x2="93.8" y2="35.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="99.6" y1="10.0" x2="99.6" y2="32.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="105.4" y1="16.0" x2="105.4" y2="26.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="111.2" y1="18.0" x2="111.2" y2="24.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="117.0" y1="14.0" x2="117.0" y2="28.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="122.8" y1="9.0" x2="122.8" y2="33.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="128.6" y1="2.0" x2="128.6" y2="40.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="134.4" y1="6.0" x2="134.4" y2="36.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="140.2" y1="13.0" x2="140.2" y2="29.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="146.0" y1="16.5" x2="146.0" y2="25.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="151.8" y1="11.0" x2="151.8" y2="31.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="157.6" y1="5.0" x2="157.6" y2="37.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="163.4" y1="8.0" x2="163.4" y2="34.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="169.2" y1="15.0" x2="169.2" y2="27.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="175.0" y1="17.5" x2="175.0" y2="24.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="180.8" y1="15.5" x2="180.8" y2="26.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="186.6" y1="18.0" x2="186.6" y2="24.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="192.4" y1="19.0" x2="192.4" y2="23.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <h2 class="hc-title" id="homeHeading">—</h2>
+      <p class="hc-meta" id="homeCoverMeta">—</p>
+      <button class="btn filled hc-cta" type="button" id="homeStartBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2 19 12 8 18.8z" fill="currentColor"/></svg>
+        <span id="homeStartLbl">گوش دادن</span>
+      </button>
     </div>
-
-    <div class="home-secondary">
-      <section class="home-path" aria-labelledby="homePathHeading">
-        <div class="section-head">
-          <div>
-            <h3 id="homePathHeading">بخش‌های این درس</h3>
-            <p class="section-note">بعد از گوش دادن، برای مرور و تمرین وارد هر بخش شو.</p>
-          </div>
-        </div>
-        <div class="list" id="homePlan"></div>
-      </section>
-
-      <section class="home-progress" aria-labelledby="homeProgressHeading">
-        <div class="home-progress-head">
-          <div>
-            <h3 id="homeProgressHeading">پیشرفت این درس</h3>
-            <p class="section-note" id="homeProgressNote">با هر مرور و تمرین کامل‌تر می‌شود.</p>
-          </div>
-        </div>
-
-        <div class="linear-progress home-progress-bar" role="progressbar" aria-label="پیشرفت این درس" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="homeProgressBar"><i id="homeBar" style="width:0%"></i></div>
-        <p class="home-body" id="homeSub">هنوز شروع نکرده‌ای؛ از گوش دادن شروع کن.</p>
-
-        <dl class="home-stats">
-          <div><dt>آمادهٔ مرور</dt><dd id="hDue">۰</dd></div>
-          <div><dt>واژهٔ مسلط</dt><dd id="hMastered">۰</dd></div>
-          <div><dt>در حال یادگیری</dt><dd id="hLearning">۰</dd></div>
-        </dl>
-
-        <button class="home-link home-progress-link" data-go="progress">
-          مشاهدهٔ کارنامهٔ کامل
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-      </section>
-    </div>
-
-    <details class="home-details">
-      <summary>روش پیشنهادی برای یادگیری <span aria-hidden="true">+</span></summary>
-      <p class="home-body">اول گوش بده، بعد واژه‌ها و عبارت‌ها را مرور کن و در پایان با تمرین و آزمون خودت را محک بزن. برای تکرار یک جمله، روی همان خط در متن بزن.</p>
-    </details>
-    <details class="home-details">
-      <summary>دربارهٔ درس و منابع <span aria-hidden="true">+</span></summary>
-      <div id="aboutCard"></div>
-    </details>
-    <p class="home-footer"><span id="homeFacts">—</span><br>پیشرفتت فقط روی همین دستگاه ذخیره می‌شود.</p>
   </section>
 
   <section class="view" id="v-listen" aria-labelledby="listenHeading">
@@ -483,15 +400,15 @@
 
   <!-- ============ EPISODES ============ -->
   <section class="view" id="v-episodes" aria-labelledby="episodesHeading">
-    <div class="lvl-switch" id="lvlSwitch" data-lvl-switch role="tablist" aria-label="سطح"></div>
     <div class="ep-head">
-      <p class="eyebrow">همهٔ دوره</p>
-      <h2 class="page-title" id="episodesHeading">کتابخانهٔ درس‌ها</h2>
-      <p class="page-lede">جستجو کن، فیلتر بزن یا درس بعدی را از فهرست انتخاب کن.</p>
-      <p class="ep-summary" id="epSummary">—</p>
+      <div class="ep-title-row">
+        <h2 class="page-title" id="episodesHeading">کتابخانهٔ درس‌ها</h2>
+        <span class="ep-summary" id="epSummary">—</span>
+      </div>
+      <div class="lvl-switch" id="lvlSwitch" data-lvl-switch data-filter-only role="tablist" aria-label="سطح دروس کتابخانه"></div>
       <label class="ep-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m15.5 15.5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <input id="epSearch" type="search" placeholder="جستجو در عنوان درس‌ها" aria-label="جستجو در عنوان درس‌ها" autocomplete="off">
+        <input id="epSearch" type="search" placeholder="جستجو در نام یا شمارهٔ درس" aria-label="جستجو در نام یا شمارهٔ درس" autocomplete="off">
       </label>
       <div class="chips ep-filters" id="epFilter"></div>
     </div>
@@ -565,7 +482,7 @@
 
   <!-- ============ NOTES (extra view, no destination) ============ -->
 
-  <section class="view" id="v-notes">
+  <section class="view" id="v-notes" aria-label="نکته‌ها">
     <div class="desk-tabs-wrap"><div class="desk-tabs" data-desk></div></div>
     <div class="page-head">
       <button class="back-link" id="notesExit">
