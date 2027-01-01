@@ -2554,12 +2554,7 @@ body.mini-on .app { padding-bottom: calc(196px + env(safe-area-inset-bottom)); }
 .mini-line[role="button"] { cursor: pointer; }
 .mini-line[role="button"]:hover { color: var(--ink); }
 
-/* the first screen asks one question; the shell answers it later */
-body.onboarding .nav,
-body.onboarding .rail,
-body.onboarding #navMenuBtn,
-body.onboarding #xpChip,
-body.onboarding #miniBar { display: none; }
+/* unused onboarding block removed — Home is always the initial landing view */
 
 /* the hero carries its own progress ring now, so the report block no longer
    needs one and the card reads top-to-bottom without a second heading */
@@ -2939,7 +2934,7 @@ button.tab-sub.is-link { cursor: pointer; color: var(--sage); }
 /* ---- first run, drawer and dialogs ---- */
 .lv-list { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
 .lv-row { grid-template-columns: 58px 1fr 20px; min-height: 92px; padding: 18px 16px; }
-.lv-row:last-child { border-bottom: 0; }
+.lv-list > li:last-child .lv-row { border-bottom: 0; }
 .lv-row.is-current { background: var(--sage-soft); }
 .lv-code { color: var(--sage-2); font-family: var(--font-en); font-size: 22px; font-weight: 700; }
 .lv-name { font-size: 17px; }
@@ -3767,43 +3762,117 @@ button.tab-sub.is-link .ts-label { font: 700 13px/1.3 var(--font); color: inheri
   body.on-lesson.mini-on .toast { bottom: calc(112px + env(safe-area-inset-bottom)); }
 }
 
-/* ---- Home: podcast cover — one cover, lesson name, one «گوش دادن» button ---- */
+/* ---- Home: continue card, today strip, one primary action in the thumb zone ---- */
 #v-home.on { display: flex; flex-direction: column; }
-.home-cover-body {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: calc(100vh - var(--top-h) - 136px - var(--mini-h, 0px));
-  min-height: calc(100dvh - var(--top-h) - 136px - var(--mini-h, 0px));
-  padding: 12px 0 16px; text-align: center;
+.home-body {
+  flex: 1; display: flex; flex-direction: column; gap: 20px;
+  /* exactly the space between the app bar and the bottom bar (top-h + the
+     app's 18px/116px padding), so the actions can sit in the lower third
+     without the page ever scrolling on a short phone */
+  min-height: calc(100vh - var(--top-h) - 134px - var(--mini-h, 0px));
+  min-height: calc(100dvh - var(--top-h) - 134px - var(--mini-h, 0px));
+  padding: 4px 0 clamp(8px, 6vh, 48px);
 }
-.hc-poster {
-  width: 246px; height: 300px; border-radius: 24px; background: #233d2d; color: #f3efe2;
-  padding: 22px 22px 20px; text-align: left; direction: ltr;
-  display: flex; flex-direction: column; flex: none;
+.home-today { display: flex; flex-wrap: wrap; gap: 8px; }
+.home-today[hidden] { display: none; }
+.today-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+  border-radius: var(--r-full); background: var(--sage-soft); color: var(--sage-2);
+  font: 600 12px/1.4 var(--font); border: 1px solid transparent;
+}
+.today-chip svg { width: 16px; height: 16px; flex: none; }
+button.today-chip { cursor: pointer; border-color: #b9ccb1; }
+button.today-chip:hover { background: #dbe4d5; }
+.today-chip.due { background: var(--clay-soft); color: var(--clay-2); border-color: #e7c9b8; }
+button.today-chip.due:hover { background: #ecd9cb; }
+.home-continue[hidden], .home-welcome[hidden], .home-actions > [hidden] { display: none; }
+.home-continue {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
+  padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 18px 36px -26px rgba(27, 25, 20, .35);
+}
+.home-cont-title { margin: 0; font: 800 20px/1.5 var(--font); color: var(--ink); }
+.home-cont-meta { margin: 0; display: flex; align-items: center; gap: 10px; font: 400 14px/1.7 var(--font); color: var(--ink-2); }
+.home-cont-meta .lv-rec { margin-inline-start: 0; font-size: 12px; line-height: 1.6; }
+.home-bar { height: 6px; border-radius: var(--r-full); background: var(--paper-deep); overflow: hidden; }
+.home-bar-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--sage); transition: width .4s ease; }
+.home-continue .btn { margin-top: 4px; height: 52px; font-size: 16px; font-weight: 600; }
+.home-welcome { padding-top: 8px; }
+.hc-title { margin: 0; font: 800 24px/1.5 var(--font); color: var(--ink); }
+.hc-lede { margin: 10px 0 0; font: 400 16px/1.8 var(--font); color: var(--ink-2); }
+.home-actions { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 16px; }
+/* the leftover space above the actions is shared with the brand: each auto
+   margin takes half, so the hole between the continue card and the buttons
+   halves and the rest reads as end-of-page margin, not a mid-screen gap */
+.home-actions .btn { height: 54px; font-size: 16px; font-weight: 600; }
+/* the free lesson, as the thing the new learner actually starts with: the
+   brand green of the old cover, carrying real information this time */
+.home-lesson {
+  appearance: none; width: 100%; cursor: pointer; text-align: start; direction: rtl;
+  display: flex; flex-direction: column; gap: 8px;
+  background: #233d2d; color: #f3efe2; border: 0; border-radius: 24px;
+  padding: 18px 20px 18px;
   box-shadow: 0 28px 44px -28px rgba(35, 61, 45, .65), inset 0 0 0 1px rgba(243, 239, 226, .08);
+  transition: transform var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
-.hc-poster-top { display: flex; align-items: center; justify-content: space-between; }
-.hc-brand { font: 500 9.5px/1.4 var(--font-en); letter-spacing: .18em; color: rgba(243, 239, 226, .72); }
-.hc-lv {
-  font: 500 10.5px/1.4 var(--font-en); color: #f3efe2; border: 1px solid rgba(243, 239, 226, .35);
-  border-radius: 999px; padding: 2px 9px; letter-spacing: .04em;
+.home-lesson:hover { background: #2a4a37; }
+.home-lesson:active { transform: scale(.985); }
+.home-lesson:focus-visible { outline: 2px solid var(--clay); outline-offset: 3px; }
+.home-lesson[hidden] { display: none; }
+.hl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hl-lv { font: 600 12px/1.6 var(--font); color: rgba(243, 239, 226, .78); }
+.hl-free { padding: 3px 10px; border-radius: var(--r-full); background: #f3efe2; color: #233d2d; font: 700 12px/1.5 var(--font); }
+.hl-title { font: 800 20px/1.5 var(--font); color: #f3efe2; }
+.hl-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 14px/1.7 var(--font); color: rgba(243, 239, 226, .78); }
+.hl-cta { margin-top: 6px; display: flex; align-items: center; gap: 12px; font: 600 16px/1.4 var(--font); color: #fff8f3; }
+.hl-play { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--r-full); background: #f3efe2; color: #233d2d; flex: none; }
+.hl-play svg { width: 24px; height: 24px; }
+.home-brand {
+  margin: auto 0 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font: 600 14px/1.5 var(--font-en); color: var(--ink-2);
 }
-.hc-poster-en {
-  flex: 1; display: flex; align-items: center; font-family: var(--font-serif);
-  color: #f3efe2; font-weight: 400; font-size: 34px; line-height: 1.15; margin: 10px 0;
+.home-brand svg { width: 40px; height: 40px; border-radius: 11px; flex: none; }
+.lv-rec {
+  display: inline-block; margin-inline-start: 8px; padding: 2px 8px;
+  border-radius: var(--r-full); background: var(--sage-soft); color: var(--sage-2);
+  font-size: 11px; font-weight: 600; vertical-align: middle;
 }
-.hc-poster-en > span { display: block; width: 100%; }
-.hc-wave { margin-bottom: 2px; width: 100%; height: 40px; display: block; flex: none; }
-.hc-title { margin: 22px 0 0; font: 700 22px/1.5 var(--font); color: var(--ink); }
-.hc-meta { margin: 4px 0 0; font: 400 13px/1.75 var(--font); color: var(--ink-3); }
-.hc-cta {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  width: 224px; height: 54px; padding: 0 24px; margin-top: 22px; border-radius: 999px;
-  font: 500 15.5px/1.5 var(--font); box-shadow: 0 12px 24px -14px rgba(164, 79, 45, .65);
-}
-.hc-cta svg { width: 18px; height: 18px; flex: none; }
+#speedBox { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+#speedBox::-webkit-scrollbar { display: none; }
+#speedBox > button { padding-inline: 9px; flex: none; }
 @media (max-height: 700px) and (max-width: 599px) {
-  .home-cover-body { padding-top: 6px; }
-  .hc-poster { width: 208px; height: 254px; border-radius: 20px; padding: 18px 18px 16px; }
-  .hc-title { margin-top: 16px; }
-  .hc-cta { margin-top: 18px; }
+  /* short phones: the lesson card and the buttons must fit one screen, so the
+     welcome sentence goes — the title and the card already say enough */
+  .home-body { gap: 14px; padding-top: 0; padding-bottom: 8px; }
+  .home-continue { padding: 16px 18px 14px; gap: 8px; }
+  .home-actions .btn, .home-continue .btn { height: 50px; }
+  .home-actions { padding-top: 10px; }
+  .hc-lede { display: none; }
+  .home-lesson { padding: 14px 18px 14px; gap: 6px; }
+  .home-brand { margin-top: 6px; }
+  .home-brand svg { width: 32px; height: 32px; border-radius: 9px; }
+}
+
+/* wide windows: the rail already carries the brand, and the actions stay a
+   phone-sized column instead of stretching across the whole shell */
+@media (min-width: 600px) {
+  .home-body { width: 100%; max-width: 560px; margin-inline: auto; }
+  .home-brand { display: none; }
+}
+
+/* ---- Sub-page header (level chooser): the same back-at-start layout as a lesson ---- */
+body.on-subpage .top-app-bar { display: grid; grid-template-columns: minmax(104px, auto) minmax(0, 1fr) 44px; column-gap: 6px; }
+body.on-subpage #navMenuBtn { grid-column: 3; grid-row: 1; justify-self: center; }
+body.on-subpage .top-brand { grid-column: 2; grid-row: 1; }
+body.on-subpage #topBar > #topSub { grid-column: 1; grid-row: 1; justify-self: start; align-self: center; }
+@media (max-width: 359px) {
+  body.on-subpage .top-app-bar { grid-template-columns: minmax(96px, auto) minmax(0, 1fr) 40px; column-gap: 4px; padding-inline: 10px; }
+}
+
+/* ---- drawer → library: the level switch the menu row points at ---- */
+.lvl-switch.attn { border-radius: 14px; animation: lvAttn 1.6s ease-out 1; }
+@keyframes lvAttn {
+  0% { box-shadow: 0 0 0 0 rgba(164, 79, 45, .0); background: var(--clay-soft); }
+  30% { background: var(--clay-soft); }
+  100% { box-shadow: 0 0 0 14px rgba(164, 79, 45, 0); background: transparent; }
 }

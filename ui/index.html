@@ -45,40 +45,48 @@
 
     <main class="app" id="main">
 
-  <!-- ============ LEVEL CHOOSER (first launch) ============ -->
+  <!-- ============ LEVEL CHOOSER ============ -->
   <section class="view" id="v-levels" aria-labelledby="levelsHeading">
     <div class="lv-chooser">
-      <p class="eyebrow" id="lvEyebrow">قدم اول</p>
-      <h2 class="page-title" id="levelsHeading">از کجا شروع کنیم؟</h2>
-      <p class="page-lede" id="levelsLede">سطحت را انتخاب کن. یک درسِ کامل از هر سطح رایگان است تا ببینی همان چیزی است که می‌خواهی یا نه.</p>
+      <p class="eyebrow" id="lvEyebrow">سطح‌ها</p>
+      <h2 class="page-title" id="levelsHeading">سطح مورد نظرت را انتخاب کن</h2>
       <ul class="lv-list" id="lvList"></ul>
-      <p class="lv-hint">انتخاب سطح دائمی نیست؛ بعداً می‌توانی بدون از دست دادن پیشرفت، آن را عوض کنی.</p>
-      <div class="lv-foot">
-        <span id="lvFootCount">—</span>
-        <span>آفلاین · بدون ثبت‌نام</span>
-      </div>
     </div>
   </section>
 
   <!-- ============ HOME ============ -->
-  <!-- Podcast cover home: the open lesson as a calm cover + Persian name +
-       one button straight into listening. Lesson choice lives in Library. -->
+  <!-- Home answers three questions, top to bottom: where was I (continue card),
+       did I keep the habit (streak), where do I start (the free lesson, shown
+       as a real lesson card in the brand green, or the level chooser). -->
   <section class="view on" id="v-home" aria-labelledby="homeHeading">
-    <div class="home-cover-body">
-      <div class="hc-poster" aria-hidden="true">
-        <div class="hc-poster-top">
-          <span class="hc-brand">MAHDIS CAST</span>
-          <span class="hc-lv" id="homeCoverLv">A1</span>
-        </div>
-        <div class="hc-poster-en" id="homeCoverEn" dir="ltr" lang="en">Welcome!</div>
-        <svg class="hc-wave" viewBox="0 0 196 42" fill="none" preserveAspectRatio="none" aria-hidden="true"><line x1="1.0" y1="18.5" x2="1.0" y2="23.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="6.8" y1="17.0" x2="6.8" y2="25.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="12.6" y1="15.0" x2="12.6" y2="27.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="18.4" y1="17.5" x2="18.4" y2="24.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="24.2" y1="13.0" x2="24.2" y2="29.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="30.0" y1="9.5" x2="30.0" y2="32.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="35.8" y1="5.5" x2="35.8" y2="36.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="41.6" y1="11.0" x2="41.6" y2="31.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="47.4" y1="14.0" x2="47.4" y2="28.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="53.2" y1="16.5" x2="53.2" y2="25.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="59.0" y1="8.0" x2="59.0" y2="34.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="64.8" y1="3.0" x2="64.8" y2="39.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="70.6" y1="1.0" x2="70.6" y2="41.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="76.4" y1="9.0" x2="76.4" y2="33.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="82.2" y1="15.0" x2="82.2" y2="27.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="88.0" y1="12.0" x2="88.0" y2="30.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="93.8" y1="7.0" x2="93.8" y2="35.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="99.6" y1="10.0" x2="99.6" y2="32.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="105.4" y1="16.0" x2="105.4" y2="26.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="111.2" y1="18.0" x2="111.2" y2="24.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="117.0" y1="14.0" x2="117.0" y2="28.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="122.8" y1="9.0" x2="122.8" y2="33.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="128.6" y1="2.0" x2="128.6" y2="40.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="134.4" y1="6.0" x2="134.4" y2="36.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="140.2" y1="13.0" x2="140.2" y2="29.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="146.0" y1="16.5" x2="146.0" y2="25.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="151.8" y1="11.0" x2="151.8" y2="31.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="157.6" y1="5.0" x2="157.6" y2="37.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="163.4" y1="8.0" x2="163.4" y2="34.0" stroke="#d9a97f" stroke-width="2" stroke-linecap="round"/><line x1="169.2" y1="15.0" x2="169.2" y2="27.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="175.0" y1="17.5" x2="175.0" y2="24.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="180.8" y1="15.5" x2="180.8" y2="26.5" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="186.6" y1="18.0" x2="186.6" y2="24.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/><line x1="192.4" y1="19.0" x2="192.4" y2="23.0" stroke="#9aa899" stroke-width="2" stroke-linecap="round"/></svg>
+    <div class="home-body">
+      <div class="home-today" id="homeToday" hidden></div>
+
+      <div class="home-continue" id="homeContinue" hidden>
+        <p class="eyebrow">ادامهٔ درس</p>
+        <h2 class="home-cont-title" id="homeContTitle"></h2>
+        <p class="home-cont-meta"><span class="lv-rec" id="homeContLevel"></span><span id="homeContPct"></span></p>
+        <div class="home-bar" aria-hidden="true"><span class="home-bar-fill" id="homeContBar"></span></div>
+        <button class="btn filled block" type="button" id="homeContinueBtn"><span>ادامهٔ درس</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      <h2 class="hc-title" id="homeHeading">—</h2>
-      <p class="hc-meta" id="homeCoverMeta">—</p>
-      <button class="btn filled hc-cta" type="button" id="homeStartBtn">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2 19 12 8 18.8z" fill="currentColor"/></svg>
-        <span id="homeStartLbl">گوش دادن</span>
+
+      <div class="home-welcome" id="homeWelcome">
+        <h2 class="hc-title" id="homeHeading">انگلیسی، در دل گفت‌وگو</h2>
+        <p class="hc-lede">هر روز یک گفت‌وگوی واقعی، با صدای نیتیو و ترجمهٔ هم‌زمان.</p>
+      </div>
+
+      <button class="home-lesson" type="button" id="homeStartBtn" aria-label="شروع با درس رایگان">
+        <span class="hl-top"><span class="hl-lv" id="homeLessonLv"></span><span class="hl-free">رایگان</span></span>
+        <span class="hl-title" id="homeLessonTitle"></span>
+        <span class="hl-meta" id="homeLessonMeta"></span>
+        <span class="hl-cta"><span class="hl-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span><span>شروع با درس رایگان</span></span>
       </button>
+
+      <div class="home-actions">
+        <button class="btn outlined block" type="button" id="homeLevelsBtn">انتخاب سطح</button>
+      </div>
+
+      <p class="home-brand" aria-hidden="true"><svg viewBox="0 0 94 94" focusable="false"><use href="#brandAvatar"/></svg><bdi dir="ltr" lang="en">Mahdis Cast</bdi></p>
     </div>
   </section>
 
@@ -144,6 +152,8 @@
         <div class="segmented" id="speedBox" role="group" aria-label="سرعت پخش">
           <button data-r="0.6">0.6×</button>
           <button data-r="0.75">0.75×</button>
+          <button data-r="0.85">0.85×</button>
+          <button data-r="0.9">0.9×</button>
           <button data-r="1" class="on">1×</button>
           <button data-r="1.25">1.25×</button>
         </div>
@@ -485,10 +495,6 @@
   <section class="view" id="v-notes" aria-label="نکته‌ها">
     <div class="desk-tabs-wrap"><div class="desk-tabs" data-desk></div></div>
     <div class="page-head">
-      <button class="back-link" id="notesExit">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        بازگشت به کتابخانه
-      </button>
       <p class="eyebrow">نکته‌ها</p>
       <h2 class="page-title">نکته‌های گرامری و فرهنگی</h2>
       <p class="page-lede">نکته‌های مهم همین درس را این‌جا مرور کن.</p>
@@ -606,9 +612,9 @@
 <section class="sheet utility-sheet" id="lvlSheet" role="dialog" aria-modal="true"
          aria-labelledby="lvlSheetTitle" aria-hidden="true" tabindex="-1">
   <button class="icon-btn paywall-close" id="lvlSheetClose" aria-label="بستن انتخاب سطح"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
-  <p class="eyebrow">سطح یادگیری</p>
-  <h2 class="page-title" id="lvlSheetTitle">تغییر سطح</h2>
-  <p class="page-lede" id="lvlSheetLede">سطح جدید را انتخاب کن؛ پیشرفت حفظ می‌شود و به آخرین درسی که در آن سطح داشتی برمی‌گردی.</p>
+  <p class="eyebrow">سطح‌ها</p>
+  <h2 class="page-title" id="lvlSheetTitle">انتخاب سطح</h2>
+  <p class="page-lede" id="lvlSheetLede">سطح مورد نظرت را انتخاب کن تا درس‌های آن سطح باز شود.</p>
   <ul class="lv-list" id="lvlSheetList"></ul>
   <button class="btn outlined block sheet-done" id="lvlCancel" type="button">انصراف</button>
 </section>
